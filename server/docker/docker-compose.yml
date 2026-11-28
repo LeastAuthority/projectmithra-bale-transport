@@ -23,7 +23,7 @@ services:
     ports:
       - "80:80"
     environment:
-      - BACKEND=ws://xray:8443
+      - BACKEND=ws://xray:8443/api/v4/sync/data-stream
       - BACKEND_PATH=/api/v4/sync/data-stream
       - VERBOSE=0
       - IDLE_TIMEOUT_MS=120000
