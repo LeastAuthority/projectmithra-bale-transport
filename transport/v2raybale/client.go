@@ -77,7 +77,6 @@ func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, opt
 		acceptLanguage = "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7"
 	}
 	headers.Set("Accept-Language", acceptLanguage)
-	headers.Set("X-Bale-Proto", "1")
 	// headers.Set("Sec-WebSocket-Protocol", "binary") // disabled: CF Workers dont echo subprotocol
 
 	if headers.Get("User-Agent") == "" {
