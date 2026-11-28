@@ -22,7 +22,7 @@ var (
 	workerURL  = flag.String("worker", "", "Cloudflare Worker WebSocket URL (required)")
 	workerHost = flag.String("host", "", "Host header for Worker (defaults to URL host)")
 	origin     = flag.String("origin", "https://web.bale.ai", "Origin header")
-	pingMs     = flag.Int("ping", 25000, "Keepalive ping interval in milliseconds")
+	pingMs     = flag.Int("ping", 10000, "Keepalive ping interval in milliseconds")
 	jitterMs   = flag.Int("jitter", 3000, "Ping timing jitter in milliseconds")
 	verbose    = flag.Bool("v", false, "Verbose logging")
 )
