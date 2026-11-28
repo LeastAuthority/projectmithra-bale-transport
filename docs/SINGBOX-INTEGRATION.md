@@ -127,6 +127,6 @@ The transport implements `adapter.V2RayClientTransport`. When SingBox creates an
 4. Returns a `BaleConn` (implements `net.Conn`) that:
    - On `Write()`: wraps data in Bale ClientEnvelope protobuf
    - On `Read()`: unwraps ServerEnvelope protobuf, strips padding
-   - Runs a background goroutine for keepalive pings (~25s ±3s)
+   - Runs a background goroutine for keepalive pings (10s interval, 1s jitter)
 
 SingBox sees a normal `net.Conn`. The Bale wrapping is completely transparent to the proxy protocol layer above it.
