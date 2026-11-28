@@ -139,7 +139,7 @@ go build -ldflags="-s -w" -tags "with_gvisor,with_quic,with_utls,with_ech" -o si
       },
       "transport": {
         "type": "bale",
-        "path": "/w",
+        "path": "/ws/",
         "origin": "https://web.bale.ai"
       }
     }

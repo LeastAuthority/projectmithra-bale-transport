@@ -7,7 +7,7 @@
 باینری مستقل را اجرا کنید:
 
 ```bash
-./bale-transport -worker wss://your-worker.example.com/w
+./bale-transport -worker wss://your-worker.example.com/ws/
 ```
 
 پس از اجرا، یک پروکسی محلی روی `127.0.0.1:1984` فعال می‌شود.
@@ -94,14 +94,14 @@ vless://UUID-شما@IP-کامپیوتر:1984?security=none&type=tcp#Bale-Transpo
 
 بعد از اتصال، مرورگر گوشی را باز کنید و به یکی از آدرس‌های زیر بروید:
 
-- `https://www.google.com`
-- `https://www.bbc.com`
+- `https://ws/ww.google.com`
+- `https://ws/ww.bbc.com`
 
 اگر صفحه بارگذاری شد، اتصال برقرار است.
 
 برای تست IP:
 
-- به `https://whatismyipaddress.com` بروید
+- به `https://ws/hatismyipaddress.com` بروید
 - IP نمایش‌داده‌شده باید IP سرور شما باشد (نه IP ایران)
 
 ## ساختار کلی اتصال

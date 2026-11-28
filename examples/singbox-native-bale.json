@@ -30,7 +30,7 @@
       },
       "transport": {
         "type": "bale",
-        "path": "/w",
+        "path": "/ws/",
         "origin": "https://web.bale.ai"
       }
     },

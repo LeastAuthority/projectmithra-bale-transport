@@ -36,7 +36,7 @@ func logf(format string, args ...interface{}) {
 func main() {
 	flag.Parse()
 	if *workerURL == "" {
-		fmt.Fprintln(os.Stderr, "Usage: bale-transport -worker wss://your-worker.example.com/w [-listen 127.0.0.1:1984] [-v]")
+		fmt.Fprintln(os.Stderr, "Usage: bale-transport -worker wss://your-worker.example.com/ws/ [-listen 127.0.0.1:1984] [-v]")
 		os.Exit(1)
 	}
 

@@ -55,7 +55,7 @@ func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, opt
 
 	path := options.Path
 	if path == "" {
-		path = "/w"
+		path = "/ws/"
 	}
 	if err := sHTTP.URLSetPath(&requestURL, path); err != nil {
 		return nil, E.Cause(err, "parse path")

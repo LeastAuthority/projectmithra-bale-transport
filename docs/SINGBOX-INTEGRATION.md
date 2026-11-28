@@ -31,9 +31,9 @@ Once integrated, any SingBox config can use the Bale transport:
       },
       "transport": {
         "type": "bale",
-        "worker_url": "wss://your-server-address/w",
+        "worker_url": "wss://your-server-address/ws/",
         "origin": "https://web.bale.ai",
-        "path": "/w"
+        "path": "/ws/"
       }
     }
   ]
