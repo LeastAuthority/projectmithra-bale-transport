@@ -7,27 +7,29 @@ import (
 	"time"
 )
 
-// Services is the set of real Bale gRPC service names used in request camouflage.
-// The same names appear in legitimate Bale web client traffic.
-var Services = []string{
-	"bale.v1.Configs",
-	"bale.users.v1.Users",
-	"bale.auth.v1.Auth",
-	"bale.fanoos.v1.fanoos",
-	"bale.feedback.v1.FeedBack",
-	"bale.ramz.v1.Ramz",
-	"bale.report.v1.Report",
-	"ai.bale.pushak.Push",
+// BaleRPC is a verified (service, method) pair from the Bale web client.
+// Every emitted pair must correspond to a real RPC that the Bale web client invokes.
+// Validated against the Bale web bundle (beta.bale.ai).
+type BaleRPC struct {
+	Service string
+	Method  string
 }
 
-// Methods is the set of real Bale gRPC method names used in request camouflage.
-var Methods = []string{
-	"GetParameters",
-	"GetContacts",
-	"LoadUsers",
-	"SearchContacts",
-	"ImportContacts",
-	"Send",
+// VerifiedRPCs is the set of real Bale gRPC calls observed in the web client.
+// Each entry maps to a live RPC endpoint. The list should be re-validated
+// whenever the Bale web bundle is updated.
+var VerifiedRPCs = []BaleRPC{
+	{"bale.v1.Configs", "GetParameters"},
+	{"bale.users.v1.Users", "GetContacts"},
+	{"bale.users.v1.Users", "LoadUsers"},
+	{"bale.users.v1.Users", "SearchContacts"},
+	{"bale.users.v1.Users", "ImportContacts"},
+	{"bale.auth.v1.Auth", "Send"},
+	{"bale.fanoos.v1.fanoos", "GetParameters"},
+	{"bale.feedback.v1.FeedBack", "Send"},
+	{"bale.ramz.v1.Ramz", "GetParameters"},
+	{"bale.report.v1.Report", "Send"},
+	{"ai.bale.pushak.Push", "Send"},
 }
 
 // MaxPayloadSize is the hard cap on a single wrapped tunnel payload (4 MiB).
@@ -254,12 +256,11 @@ func WrapTunnelData(tunnelBytes []byte, requestIndex int) []byte {
 	if len(tunnelBytes) > MaxPayloadSize {
 		tunnelBytes = tunnelBytes[:MaxPayloadSize]
 	}
-	service := Services[requestIndex%len(Services)]
-	method := Methods[requestIndex%len(Methods)]
-	padded := AddPadding(tunnelBytes)
+	rpc := VerifiedRPCs[requestIndex%len(VerifiedRPCs)]
+		padded := AddPadding(tunnelBytes)
 	req := NewPbWriter()
-	req.WriteString(1, service)
-	req.WriteString(2, method)
+	req.WriteString(1, rpc.Service)
+	req.WriteString(2, rpc.Method)
 	req.WriteBytes(3, padded)
 	// Field 4: request metadata matching Bale web client structure.
 	meta := buildRequestMetadata()
