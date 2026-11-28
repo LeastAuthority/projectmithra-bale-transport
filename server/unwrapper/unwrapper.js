@@ -203,6 +203,23 @@ function detectPaddingSize(data) {
 
 function stripPadding(data, prefixSize) {
   const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+  if (buf.length < 2) return buf;
+  // New format: 0x0A (protobuf tag field 1, wire type 2) + varint length
+  if (buf[0] === 0x0A) {
+    let pos = 1;
+    let realLen = 0;
+    let multiplier = 1;
+    while (pos < buf.length) {
+      const b = buf[pos++];
+      realLen += (b & 0x7f) * multiplier;
+      if ((b & 0x80) === 0) break;
+      multiplier *= 128;
+      if (pos > 6) return buf; // varint too long
+    }
+    if (realLen + pos > buf.length) return buf;
+    return buf.slice(pos, pos + realLen);
+  }
+  // Legacy format: uint32_be or uint16_be prefix
   if (buf.length < prefixSize) return buf;
   let realLen;
   if (prefixSize === 4) {

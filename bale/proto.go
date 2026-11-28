@@ -417,8 +417,13 @@ func extractFromUpdate(data []byte) ([]byte, error) {
 
 const paddingLenPrefix = 4
 
-// AddPadding prepends a 4-byte big-endian length header and appends random
-// padding to obfuscate the true payload length distribution.
+// AddPadding encodes the data length using a protobuf-compatible tag+varint
+// prefix and appends random padding. The first byte is 0x0A (field 1,
+// wire type 2 / length-delimited), which is a valid protobuf tag. This
+// prevents the deterministic 0x00 first byte that the old uint32_be
+// scheme produced for payloads under 16MB.
+//
+// Format: [0x0A][varint(dataLen)][data][random_padding]
 func AddPadding(data []byte) []byte {
 	dataLen := len(data)
 	var targetSize int
@@ -435,20 +440,23 @@ func AddPadding(data []byte) []byte {
 	if targetSize < dataLen {
 		targetSize = dataLen
 	}
+	// Encode length as protobuf varint
+	var hdr []byte
+	hdr = append(hdr, 0x0A) // tag: field 1, wire type 2
+	v := uint32(dataLen)
+	for v > 0x7F {
+		hdr = append(hdr, byte(v&0x7F)|0x80)
+		v >>= 7
+	}
+	hdr = append(hdr, byte(v&0x7F))
+	hdrLen := len(hdr)
 	paddingLen := targetSize - dataLen
-	result := make([]byte, paddingLenPrefix+dataLen+paddingLen)
-	binary.BigEndian.PutUint32(result[0:paddingLenPrefix], uint32(dataLen))
-	copy(result[paddingLenPrefix:], data)
+	result := make([]byte, hdrLen+dataLen+paddingLen)
+	copy(result, hdr)
+	copy(result[hdrLen:], data)
 	if paddingLen > 0 {
-		// crypto/rand for the padding bytes themselves — resists
-		// statistical analysis on padding content.
-		if _, err := rand.Read(result[paddingLenPrefix+dataLen:]); err != nil {
-			// Fallback to math/rand on the (theoretical) crypto/rand
-			// failure — obfuscation padding is not cryptographically
-			// critical, and leaving the bytes zeroed would leak
-			// information. This path is effectively unreachable on
-			// supported platforms.
-			for i := paddingLenPrefix + dataLen; i < len(result); i++ {
+		if _, err := rand.Read(result[hdrLen+dataLen:]); err != nil {
+			for i := hdrLen + dataLen; i < len(result); i++ {
 				result[i] = byte(mathrand.Intn(256))
 			}
 		}
@@ -456,10 +464,36 @@ func AddPadding(data []byte) []byte {
 	return result
 }
 
-// StripPadding reverses AddPadding. On malformed input (too short, or a stated
-// length that exceeds the buffer) it returns the input unchanged so that the
-// caller can observe the anomaly rather than crashing the reader loop.
+// StripPadding reverses AddPadding. Accepts both the new protobuf-encoded
+// format (first byte 0x0A) and the legacy 4-byte uint32_be format for
+// backward compatibility during rollover.
 func StripPadding(data []byte) []byte {
+	if len(data) < 2 {
+		return data
+	}
+	// New format: 0x0A (protobuf tag) followed by varint length
+	if data[0] == 0x0A {
+		pos := 1
+		var realLen uint32
+		var shift uint
+		for pos < len(data) {
+			b := data[pos]
+			pos++
+			realLen |= uint32(b&0x7F) << shift
+			if b&0x80 == 0 {
+				break
+			}
+			shift += 7
+			if shift > 35 {
+				return data
+			}
+		}
+		if int(realLen)+pos > len(data) {
+			return data
+		}
+		return data[pos : pos+int(realLen)]
+	}
+	// Legacy format: 4-byte big-endian uint32 length prefix
 	if len(data) < paddingLenPrefix {
 		return data
 	}
