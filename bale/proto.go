@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	mathrand "math/rand"
+	"time"
 )
 
 // Services is the set of real Bale gRPC service names used in request camouflage.
@@ -84,6 +85,25 @@ func (w *PbWriter) WriteInt32(fieldNumber int, v int) *PbWriter {
 	if v != 0 {
 		w.WriteTag(fieldNumber, 0)
 		w.WriteVarint(uint32(v))
+	}
+	return w
+}
+
+// WriteVarint64 appends a 64-bit protobuf varint.
+func (w *PbWriter) WriteVarint64(v uint64) *PbWriter {
+	for v > 0x7F {
+		w.buf = append(w.buf, byte(v&0x7F)|0x80)
+		v >>= 7
+	}
+	w.buf = append(w.buf, byte(v&0x7F))
+	return w
+}
+
+// WriteInt64 appends a 64-bit varint field (wire type 0).
+func (w *PbWriter) WriteInt64(fieldNumber int, v int64) *PbWriter {
+	if v != 0 {
+		w.WriteTag(fieldNumber, 0)
+		w.WriteVarint64(uint64(v))
 	}
 	return w
 }
@@ -439,6 +459,7 @@ func EncodeHandshakeResponse() []byte {
 	hs := NewPbWriter()
 	hs.WriteInt32(1, 1) // mkprotoVersion
 	hs.WriteInt32(2, 1) // apiVersion
+	hs.WriteInt64(3, time.Now().UnixMilli()) // serverTime (milliseconds)
 	env := NewPbWriter()
 	env.WriteBytes(5, hs.Finish()) // field 5 = handshakeResponse
 	return env.Finish()
