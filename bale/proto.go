@@ -261,11 +261,38 @@ func WrapTunnelData(tunnelBytes []byte, requestIndex int) []byte {
 	req.WriteString(1, service)
 	req.WriteString(2, method)
 	req.WriteBytes(3, padded)
+	// Field 4: request metadata matching Bale web client structure.
+	meta := buildRequestMetadata()
+	req.WriteBytes(4, meta)
 	req.WriteTag(5, 0)
 	req.WriteVarint(uint32(requestIndex))
 	env := NewPbWriter()
 	env.WriteBytes(1, req.Finish())
 	return env.Finish()
+}
+
+// buildRequestMetadata constructs the metadata protobuf that Bale web
+// includes in every Request message (field 4). Each entry is a key-value
+// pair encoded as a nested message.
+func buildRequestMetadata() []byte {
+	meta := NewPbWriter()
+	addEntry := func(key, value string) {
+		entry := NewPbWriter()
+		entry.WriteString(1, key)
+		val := NewPbWriter()
+		val.WriteString(1, value)
+		entry.WriteBytes(2, val.Finish())
+		meta.WriteBytes(1, entry.Finish())
+	}
+	addEntry("app_version", "11.14.0")
+	addEntry("browser_type", "Chrome")
+	addEntry("browser_version", "131")
+	addEntry("os_type", "Windows")
+	addEntry("mt_app_version", "11.14.0")
+	addEntry("mt_browser_type", "Chrome")
+	addEntry("mt_browser_version", "131")
+	addEntry("mt_os_type", "Windows")
+	return meta.Finish()
 }
 
 // ----------------------------------------------------------------------------
