@@ -325,11 +325,8 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   if (req.url === '/' || req.url === '') {
-    res.writeHead(200);
-    res.end(JSON.stringify({
-      ok: true,
-      result: { version: '5.4.2', apiVersion: 1, mkprotoVersion: 1, serverTime: Date.now() },
-    }));
+    res.writeHead(401);
+    res.end('');
   } else {
     res.writeHead(404);
     res.end(JSON.stringify({ ok: false, error: { code: 404, message: 'Not Found' } }));
