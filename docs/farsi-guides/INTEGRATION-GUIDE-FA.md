@@ -94,14 +94,14 @@ vless://UUID-شما@IP-کامپیوتر:1984?security=none&type=tcp#Bale-Transpo
 
 بعد از اتصال، مرورگر گوشی را باز کنید و به یکی از آدرس‌های زیر بروید:
 
-- `https://ws/ww.google.com`
-- `https://ws/ww.bbc.com`
+- `https://www.google.com`
+- `https://www.bbc.com`
 
 اگر صفحه بارگذاری شد، اتصال برقرار است.
 
 برای تست IP:
 
-- به `https://ws/hatismyipaddress.com` بروید
+- به `https://whatismyipaddress.com` بروید
 - IP نمایش‌داده‌شده باید IP سرور شما باشد (نه IP ایران)
 
 ## ساختار کلی اتصال
