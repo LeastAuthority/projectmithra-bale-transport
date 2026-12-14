@@ -74,6 +74,7 @@ type Session struct {
 	label         string
 	bufMu         sync.Mutex
 	bufferedData  [][]byte
+	pongCh        chan struct{}
 }
 
 func NewSession(tcp net.Conn) *Session {
@@ -82,6 +83,7 @@ func NewSession(tcp net.Conn) *Session {
 		handshakeDone: make(chan struct{}),
 		label:         fmt.Sprintf("[%s]", tcp.RemoteAddr()),
 		bufferedData:  make([][]byte, 0),
+		pongCh:        make(chan struct{}, 1),
 	}
 }
 
@@ -230,6 +232,10 @@ func (s *Session) wsReadLoop() {
 
 		case "pong":
 			logf("%s Pong received", s.label)
+			select {
+			case s.pongCh <- struct{}{}:
+			default:
+			}
 
 		case "terminate":
 			logf("%s Terminate received", s.label)
@@ -285,12 +291,28 @@ func (s *Session) keepaliveLoop() {
 
 			select {
 			case <-time.After(interval):
+				// Drain any stale pong signal
+				select {
+				case <-s.pongCh:
+				default:
+				}
 				id := int(atomic.AddInt32(&s.pingID, 1))
 				ping := bale.EncodePing(id)
 				if err := s.wsSend(ping); err != nil {
 					return
 				}
 				logf("%s Ping sent (id=%d)", s.label, id)
+				// Wait up to 5 seconds for pong
+				select {
+				case <-s.pongCh:
+					logf("%s Pong OK", s.label)
+				case <-time.After(5 * time.Second):
+					logf("%s Pong timeout (5s), closing", s.label)
+					atomic.StoreInt32(&s.closed, 1)
+					return
+				case <-done:
+					return
+				}
 			case <-done:
 				return
 			}

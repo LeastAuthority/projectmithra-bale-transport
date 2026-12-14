@@ -212,11 +212,12 @@ type baleConn struct {
 	pid    int32
 	closed int32
 	done   chan struct{}
+	pongCh chan struct{} // signals pong received to pinger
 	sa     M.Socksaddr
 }
 
 func newBaleConn(w *baleWs, sa M.Socksaddr) *baleConn {
-	c := &baleConn{w: w, done: make(chan struct{}), sa: sa}
+	c := &baleConn{w: w, done: make(chan struct{}), pongCh: make(chan struct{}, 1), sa: sa}
 	go c.pinger()
 	return c
 }
@@ -256,6 +257,13 @@ func (c *baleConn) Read(b []byte) (int, error) {
 				c.rbuf = clean[n:]
 			}
 			return n, nil
+		case "pong":
+			// Signal pinger that pong was received
+			select {
+			case c.pongCh <- struct{}{}:
+			default:
+			}
+			continue
 		case "terminate":
 			return 0, io.EOF
 		}
@@ -289,8 +297,9 @@ func (c *baleConn) SetWriteDeadline(t time.Time) error { return os.ErrInvalid }
 func (c *baleConn) NeedAdditionalReadDeadline() bool   { return true }
 func (c *baleConn) Upstream() any                      { return c.w.conn }
 
-// pinger matches Bale Web: 10-second ping interval with 1-second jitter.
-// Initial delay is 5-10 seconds before the first ping.
+// pinger matches Bale Web: 10-second ping interval with 5-second pong timeout.
+// If no pong is received within 5 seconds of sending a ping, the connection
+// is closed. Initial delay is 5-10 seconds before the first ping.
 func (c *baleConn) pinger() {
 	initial := 5*time.Second + time.Duration(rand.Int63n(int64(5*time.Second)))
 	select {
@@ -300,12 +309,32 @@ func (c *baleConn) pinger() {
 	}
 	for atomic.LoadInt32(&c.closed) == 0 {
 		id := int(atomic.AddInt32(&c.pid, 1))
+		// Drain any stale pong signal
+		select {
+		case <-c.pongCh:
+		default:
+		}
 		if err := c.w.write(bale.EncodePing(id)); err != nil {
 			return
 		}
-		jitter := time.Duration(rand.Int63n(2000))*time.Millisecond - 1*time.Second
+		// Wait up to 5 seconds for pong response
 		select {
-		case <-time.After(10*time.Second + jitter):
+		case <-c.pongCh:
+			// Pong received, wait remainder of interval
+		case <-time.After(5 * time.Second):
+			// No pong within 5 seconds, connection is dead
+			_ = c.Close()
+			return
+		case <-c.done:
+			return
+		}
+		jitter := time.Duration(rand.Int63n(2000))*time.Millisecond - 1*time.Second
+		remaining := 5*time.Second + jitter
+		if remaining < 1*time.Second {
+			remaining = 1 * time.Second
+		}
+		select {
+		case <-time.After(remaining):
 		case <-c.done:
 			return
 		}
