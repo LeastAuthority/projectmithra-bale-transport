@@ -286,33 +286,38 @@ func (s *Session) keepaliveLoop() {
 	go func() {
 		<-s.handshakeDone
 		for atomic.LoadInt32(&s.closed) == 0 {
-			jitter := time.Duration(rand.Intn(*jitterMs*2)-*jitterMs) * time.Millisecond
-			interval := time.Duration(*pingMs)*time.Millisecond + jitter
-
+			// Drain any stale pong signal
 			select {
-			case <-time.After(interval):
-				// Drain any stale pong signal
-				select {
-				case <-s.pongCh:
-				default:
-				}
-				id := int(atomic.AddInt32(&s.pingID, 1))
-				ping := bale.EncodePing(id)
-				if err := s.wsSend(ping); err != nil {
-					return
-				}
-				logf("%s Ping sent (id=%d)", s.label, id)
-				// Wait up to 5 seconds for pong
-				select {
-				case <-s.pongCh:
-					logf("%s Pong OK", s.label)
-				case <-time.After(5 * time.Second):
-					logf("%s Pong timeout (5s), closing", s.label)
-					atomic.StoreInt32(&s.closed, 1)
-					return
-				case <-done:
-					return
-				}
+			case <-s.pongCh:
+			default:
+			}
+			pingSent := time.Now()
+			id := int(atomic.AddInt32(&s.pingID, 1))
+			ping := bale.EncodePing(id)
+			if err := s.wsSend(ping); err != nil {
+				return
+			}
+			logf("%s Ping sent (id=%d)", s.label, id)
+			// Wait up to 5 seconds for pong
+			select {
+			case <-s.pongCh:
+				logf("%s Pong OK", s.label)
+			case <-time.After(5 * time.Second):
+				logf("%s Pong timeout (5s), closing", s.label)
+				atomic.StoreInt32(&s.closed, 1)
+				return
+			case <-done:
+				return
+			}
+			// Wait remainder of 10s interval from when ping was sent
+			elapsed := time.Since(pingSent)
+			jitter := time.Duration(rand.Intn(*jitterMs*2)-*jitterMs) * time.Millisecond
+			remaining := time.Duration(*pingMs)*time.Millisecond + jitter - elapsed
+			if remaining < 1*time.Second {
+				remaining = 1 * time.Second
+			}
+			select {
+			case <-time.After(remaining):
 			case <-done:
 				return
 			}

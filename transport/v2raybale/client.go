@@ -314,13 +314,14 @@ func (c *baleConn) pinger() {
 		case <-c.pongCh:
 		default:
 		}
+		pingSent := time.Now()
 		if err := c.w.write(bale.EncodePing(id)); err != nil {
 			return
 		}
 		// Wait up to 5 seconds for pong response
 		select {
 		case <-c.pongCh:
-			// Pong received, wait remainder of interval
+			// Pong received
 		case <-time.After(5 * time.Second):
 			// No pong within 5 seconds, connection is dead
 			_ = c.Close()
@@ -328,8 +329,10 @@ func (c *baleConn) pinger() {
 		case <-c.done:
 			return
 		}
+		// Wait the remainder of the 10s interval from when ping was sent
+		elapsed := time.Since(pingSent)
 		jitter := time.Duration(rand.Int63n(2000))*time.Millisecond - 1*time.Second
-		remaining := 5*time.Second + jitter
+		remaining := 10*time.Second + jitter - elapsed
 		if remaining < 1*time.Second {
 			remaining = 1 * time.Second
 		}
