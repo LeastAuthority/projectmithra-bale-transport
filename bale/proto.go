@@ -3,9 +3,14 @@ package bale
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"fmt"
 	mathrand "math/rand"
 	"time"
 )
+
+// baleSessionID is set once at package init, matching the Bale web client
+// which generates session_id = Date.now().toString() on page load.
+var baleSessionID = fmt.Sprintf("%d", time.Now().UnixMilli())
 
 // BaleRPC is a verified (service, method) pair from the Bale web client.
 // Every emitted pair must correspond to a real RPC that the Bale web client invokes.
@@ -293,6 +298,8 @@ func buildRequestMetadata() []byte {
 	addEntry("mt_browser_type", "Chrome")
 	addEntry("mt_browser_version", "131")
 	addEntry("mt_os_type", "Windows")
+	addEntry("session_id", baleSessionID)
+	addEntry("mt_session_id", baleSessionID)
 	return meta.Finish()
 }
 
